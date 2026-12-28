@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlayerPosition {
+  goalkeeper
+  defender
+  midfielder
+  forward
+}
+
+enum MatchStatus {
+  scheduled
+  live
+  finished
+  postponed
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum NewsCategory {
+  liga1
+  liga2
+  national_team
+  transfer
+}
+
+model User {
+  id            String                 @id @default(uuid()) @db.Uuid
+  name          String
+  email         String                 @unique
+  passwordHash  String
+  role          UserRole               @default(USER)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  fantasyTeam   FantasyTeam?
+  leagueMembers FantasyLeagueMember[]
+}
+
+model Competition {
+  id         String      @id @default(uuid()) @db.Uuid
+  externalId Int?        @unique
+  name       String      @unique
+  season     String
+  createdAt  DateTime    @default(now())
+  clubs      Club[]
+  matches    Match[]
+  standings  Standing[]
+}
+
+model Club {
+  id            String      @id @default(uuid()) @db.Uuid
+  externalId    Int?        @unique
+  name          String
+  shortName     String?
+  logoUrl       String?
+  city          String?
+  competitionId String?     @db.Uuid
+  competition   Competition? @relation(fields: [competitionId], references: [id], onDelete: SetNull)
+  players       Player[]
+  homeMatches   Match[]     @relation("HomeClub")
+  awayMatches   Match[]     @relation("AwayClub")
+  standings     Standing[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([name, competitionId])
+  @@index([competitionId])
+}
+
+model Player {
+  id          String         @id @default(uuid()) @db.Uuid
+  externalId  Int?            @unique
+  name        String
+  clubId      String         @db.Uuid
+  club        Club           @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  photoUrl    String?
+  position    PlayerPosition
+  price       Decimal        @default(5.0) @db.Decimal(6, 2)
+  totalPoints Int            @default(0)
+  goals       Int            @default(0)
+  assists     Int            @default(0)
+  cleanSheets Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  teamEntries FantasyTeamPlayer[]
+
+  @@index([clubId, position])
+  @@index([name])
+}
+
+model Match {
+  id            String      @id @default(uuid()) @db.Uuid
+  externalId    Int?         @unique
+  sourceKey     String?     @unique
+  competitionId String      @db.Uuid
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  homeClubId    String      @db.Uuid
+  homeClub      Club        @relation("HomeClub", fields: [homeClubId], references: [id], onDelete: Restrict)
+  awayClubId    String      @db.Uuid
+  awayClub      Club        @relation("AwayClub", fields: [awayClubId], references: [id], onDelete: Restrict)
+  kickoffAt     DateTime
+  kickoffTimeKnown Boolean  @default(true)
+  status        MatchStatus @default(scheduled)
+  homeScore     Int?
+  awayScore     Int?
+  venue         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([competitionId, kickoffAt])
+  @@index([status, kickoffAt])
+}
+
+model Standing {
+  id            String      @id @default(uuid()) @db.Uuid
+  competitionId String      @db.Uuid
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  clubId        String      @db.Uuid
+  club          Club        @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  played        Int         @default(0)
+  won           Int         @default(0)
+  drawn         Int         @default(0)
+  lost          Int         @default(0)
+  goalsFor      Int         @default(0)
+  goalsAgainst  Int         @default(0)
+  goalDifference Int        @default(0)
+  points        Int         @default(0)
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([competitionId, clubId])
+  @@index([competitionId, points])
+}
+
+model NewsArticle {
+  id          String       @id @default(uuid()) @db.Uuid
+  title       String
+  summary     String
+  content     String       @db.Text
+  imageUrl    String?
+  category    NewsCategory
+  author      String?
+  isPublished Boolean      @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([isPublished, publishedAt])
+  @@index([category, isPublished, publishedAt])
+}
+
+model FantasyTeam {
+  id          String              @id @default(uuid()) @db.Uuid
+  userId      String              @unique @db.Uuid
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String              @default("My Team")
+  formation   String              @default("4-4-2")
+  totalPoints Int                 @default(0)
+  players     FantasyTeamPlayer[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model FantasyTeamPlayer {
+  teamId   String      @db.Uuid
+  playerId String      @db.Uuid
+  team     FantasyTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  player   Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  @@id([teamId, playerId])
+  @@index([playerId])
+}
+
+model FantasyLeague {
+  id          String                 @id @default(uuid()) @db.Uuid
+  name        String
+  isPrivate   Boolean                @default(false)
+  inviteCode  String?                @unique
+  createdAt   DateTime               @default(now())
+  members     FantasyLeagueMember[]
+
+  @@index([isPrivate])
+}
+
+model FantasyLeagueMember {
+  leagueId  String        @db.Uuid
+  userId    String        @db.Uuid
+  points    Int           @default(0)
+  joinedAt  DateTime      @default(now())
+  league    FantasyLeague @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([leagueId, userId])
+  @@index([userId])
+}

@@ -1,0 +1,42 @@
+# Dependencies
+**/node_modules/
+**/.dart_tool/
+**/.pub-cache/
+
+# Build and generated output
+**/build/
+**/coverage/
+**/dist/
+**/.next/
+
+# Local environment and secrets
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+**/key.properties
+**/local.properties
+**/google-services.json
+**/GoogleService-Info.plist
+
+# Logs and caches
+*.log
+*.tmp
+*.cache
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub/
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
